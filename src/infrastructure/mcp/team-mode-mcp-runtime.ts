@@ -2,6 +2,7 @@ import type { LightContainer } from '../../container.js';
 import { InvalidArgumentsError } from '../../domain/errors.js';
 import type { McpLogger } from '../../cli/commands/mcp-server.js';
 import type { MessageKind } from '../../domain/message.js';
+import { PACKAGE_VERSION } from '../../version.js';
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -535,7 +536,7 @@ export class TeamModeMcpRuntime {
             protocolVersion: '2024-11-05',
             serverInfo: {
               name: 'orchestry-team-mode-mcp',
-              version: '1.0.22',
+              version: PACKAGE_VERSION,
             },
             capabilities: {
               tools: {},
