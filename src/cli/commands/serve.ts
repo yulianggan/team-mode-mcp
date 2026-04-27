@@ -96,7 +96,7 @@ async function runServe(container: Container, currentVersion: string, opts: Serv
         logger.log('warn', 'update:available', {
           current: info.current,
           latest: info.latest,
-          hint: 'Run: npm install -g @oxgeneral/orch',
+          hint: 'Run: npm install -g @jessepwj/team-mode-mcp',
         });
         // Auto-install in background
         import('../update-check.js')

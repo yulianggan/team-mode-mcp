@@ -14,6 +14,7 @@ import { OrchestryError, NotInitializedError } from '../domain/errors.js';
 import { printError, setAsciiMode, setNoColor } from '../cli/output.js';
 import { pathExists } from '../infrastructure/storage/fs-utils.js';
 import { ORCHESTRY_DIR } from '../infrastructure/storage/paths.js';
+import { PACKAGE_VERSION } from '../version.js';
 
 /** Commands that only need stores + services (fast path). */
 const LIGHT_COMMANDS: Record<string, (program: Command, container: LightContainer) => Promise<void>> = {
@@ -44,7 +45,7 @@ const program = new Command();
 program
   .name('orchestry')
   .description('Agents Organizations — CLI orchestrator for AI agents')
-  .version('1.0.22')
+  .version(PACKAGE_VERSION)
   .option('--json', 'Output as JSON')
   .option('--quiet', 'Minimal output (IDs only)')
   .option('--no-color', 'Disable colors')

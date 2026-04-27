@@ -7,6 +7,8 @@ const HEADER_SEPARATOR = '\r\n\r\n';
 export type McpLogLevel = 'INFO' | 'ERROR';
 export type McpLogger = (level: McpLogLevel, message: string) => void;
 
+export type McpFraming = 'ndjson' | 'lsp';
+
 function makeLogger(verbose: boolean): McpLogger {
   return (level: McpLogLevel, message: string) => {
     if (!verbose && level !== 'ERROR') return;
@@ -14,13 +16,44 @@ function makeLogger(verbose: boolean): McpLogger {
   };
 }
 
-export function encodeMcpStdioMessage(payload: Record<string, unknown>): Buffer {
+export function encodeMcpStdioMessage(payload: Record<string, unknown>, framing: McpFraming = 'lsp'): Buffer {
   const body = Buffer.from(JSON.stringify(payload), 'utf8');
+  if (framing === 'ndjson') {
+    return Buffer.concat([body, Buffer.from('\n', 'utf8')]);
+  }
   const header = Buffer.from(`Content-Length: ${body.length}${HEADER_SEPARATOR}`, 'utf8');
   return Buffer.concat([header, body]);
 }
 
-function tryExtractMcpStdioMessage(buffer: Buffer): { message: Record<string, unknown> | null; rest: Buffer; protocolError: boolean } {
+function detectFraming(buffer: Buffer): McpFraming | null {
+  for (let i = 0; i < buffer.length; i += 1) {
+    const byte = buffer[i];
+    if (byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d) continue;
+    if (byte === 0x7b) return 'ndjson';
+    return 'lsp';
+  }
+  return null;
+}
+
+function tryExtractNdjsonMessage(buffer: Buffer): { message: Record<string, unknown> | null; rest: Buffer; protocolError: boolean } {
+  const newlineIdx = buffer.indexOf(0x0a);
+  if (newlineIdx === -1) {
+    return { message: null, rest: buffer, protocolError: false };
+  }
+  const line = buffer.subarray(0, newlineIdx).toString('utf8').trim();
+  const rest = buffer.subarray(newlineIdx + 1);
+  if (line.length === 0) {
+    return { message: null, rest, protocolError: false };
+  }
+  try {
+    const payload = JSON.parse(line) as Record<string, unknown>;
+    return { message: payload, rest, protocolError: false };
+  } catch {
+    return { message: null, rest, protocolError: true };
+  }
+}
+
+function tryExtractLspMessage(buffer: Buffer): { message: Record<string, unknown> | null; rest: Buffer; protocolError: boolean } {
   const headerEnd = buffer.indexOf(HEADER_SEPARATOR);
   if (headerEnd === -1) {
     return { message: null, rest: buffer, protocolError: false };
@@ -56,6 +89,10 @@ function tryExtractMcpStdioMessage(buffer: Buffer): { message: Record<string, un
   }
 }
 
+export function tryExtractMcpStdioMessage(buffer: Buffer, framing: McpFraming): { message: Record<string, unknown> | null; rest: Buffer; protocolError: boolean } {
+  return framing === 'ndjson' ? tryExtractNdjsonMessage(buffer) : tryExtractLspMessage(buffer);
+}
+
 export function registerMcpServerCommand(program: Command, container: LightContainer): void {
   const mcp = program
     .command('mcp-server')
@@ -70,22 +107,29 @@ export function registerMcpServerCommand(program: Command, container: LightConta
       const runtime = new TeamModeMcpRuntime(container, log);
       let buffer = Buffer.alloc(0);
       let processing = Promise.resolve();
+      let framing: McpFraming | null = null;
 
       log('INFO', `server starting, pid=${process.pid}, cwd=${process.cwd()}`);
 
+      const writeError = (id: unknown, code: number, message: string): void => {
+        const errorPayload = { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
+        process.stdout.write(encodeMcpStdioMessage(errorPayload, framing ?? 'lsp'));
+      };
+
       const processBufferedMessages = async (): Promise<void> => {
         while (true) {
-          const extracted = tryExtractMcpStdioMessage(buffer);
+          if (framing === null) {
+            framing = detectFraming(buffer);
+            if (framing === null) break;
+            log('INFO', `framing detected: ${framing}`);
+          }
+
+          const extracted = tryExtractMcpStdioMessage(buffer, framing);
           buffer = Buffer.from(extracted.rest);
 
           if (extracted.protocolError) {
             log('ERROR', `parse error, discarding ${buffer.length} bytes`);
-            const parseError = {
-              jsonrpc: '2.0',
-              id: null,
-              error: { code: -32700, message: 'Parse error' },
-            };
-            process.stdout.write(encodeMcpStdioMessage(parseError));
+            writeError(null, -32700, 'Parse error');
             continue;
           }
 
@@ -106,16 +150,11 @@ export function registerMcpServerCommand(program: Command, container: LightConta
             } else {
               log('INFO', `res id=${String(reqId)} ok`);
             }
-            process.stdout.write(encodeMcpStdioMessage(response));
+            process.stdout.write(encodeMcpStdioMessage(response, framing));
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             log('ERROR', `res id=${String(reqId)} error=-32000 ${message}`);
-            const runtimeError = {
-              jsonrpc: '2.0',
-              id: null,
-              error: { code: -32000, message },
-            };
-            process.stdout.write(encodeMcpStdioMessage(runtimeError));
+            writeError(null, -32000, message);
           }
         }
       };

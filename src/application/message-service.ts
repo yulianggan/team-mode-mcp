@@ -230,9 +230,16 @@ export class MessageService {
     }
 
     if (params.mirrorPolicy === 'always') {
-      recipients.add('user');
-      recipients.add('team-lead');
-      reasons.add('mirror_lead_user');
+      let mirrored = false;
+      if (params.sender !== 'user') {
+        recipients.add('user');
+        mirrored = true;
+      }
+      if (params.sender !== 'team-lead') {
+        recipients.add('team-lead');
+        mirrored = true;
+      }
+      if (mirrored) reasons.add('mirror_lead_user');
     }
 
     return {
