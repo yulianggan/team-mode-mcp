@@ -75,9 +75,19 @@ class UnknownToolError extends Error {
 }
 
 function mcpSuccess(data: unknown): Record<string, unknown> {
+  // MCP spec: `structuredContent` MUST be a JSON object (record), not an array
+  // or primitive. Wrap arrays in `{ items: [...] }` so list-returning tools
+  // (member_list, room_read_messages, inbox_peek, etc.) pass spec validation
+  // in strict clients like Claude Code. The text payload still carries the
+  // original shape for clients that parse `content[0].text`.
+  const structured = Array.isArray(data)
+    ? { items: data }
+    : (data && typeof data === 'object'
+      ? (data as Record<string, unknown>)
+      : { value: data });
   return {
     content: [{ type: 'text', text: JSON.stringify(data) }],
-    structuredContent: data,
+    structuredContent: structured,
   };
 }
 
