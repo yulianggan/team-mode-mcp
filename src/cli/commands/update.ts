@@ -10,7 +10,7 @@ import { checkForUpdateNow } from '../update-check.js';
 import { amber, dim } from '../output.js';
 import chalk from 'chalk';
 
-const PACKAGE_NAME = '@oxgeneral/orch';
+const PACKAGE_NAME = '@jessepwj/team-mode-mcp';
 
 function runInstall(): Promise<{ code: number; output: string }> {
   return new Promise((resolve) => {

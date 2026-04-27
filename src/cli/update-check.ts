@@ -11,7 +11,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 
-const PACKAGE_NAME = '@oxgeneral/orch';
+const PACKAGE_NAME = '@jessepwj/team-mode-mcp';
 const CACHE_DIR = path.join(os.homedir(), '.orchestry');
 const CACHE_FILE = path.join(CACHE_DIR, 'update-check.json');
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours
