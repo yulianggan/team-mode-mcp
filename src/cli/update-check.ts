@@ -23,15 +23,34 @@ interface UpdateCache {
   checked_at: number;
 }
 
-/** Compare two semver strings. Returns 1 if a > b, -1 if a < b, 0 if equal. */
+/**
+ * Compare two semver strings. Returns 1 if a > b, -1 if a < b, 0 if equal.
+ * Handles pre-release tags per semver 2.0.0: a pre-release version has lower
+ * precedence than the associated release (e.g. `1.0.0-beta.1` < `1.0.0`).
+ */
 function compareSemver(a: string, b: string): number {
-  const pa = a.split('.').map(Number);
-  const pb = b.split('.').map(Number);
+  const split = (v: string): { core: number[]; pre: string } => {
+    const dashIdx = v.indexOf('-');
+    const core = (dashIdx === -1 ? v : v.slice(0, dashIdx))
+      .split('.')
+      .map((n) => {
+        const parsed = parseInt(n, 10);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      });
+    const pre = dashIdx === -1 ? '' : v.slice(dashIdx + 1);
+    return { core, pre };
+  };
+  const va = split(a);
+  const vb = split(b);
   for (let i = 0; i < 3; i++) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    const diff = (va.core[i] ?? 0) - (vb.core[i] ?? 0);
     if (diff !== 0) return diff > 0 ? 1 : -1;
   }
-  return 0;
+  // Same core version — pre-release loses to release
+  if (va.pre && !vb.pre) return -1;
+  if (!va.pre && vb.pre) return 1;
+  if (va.pre === vb.pre) return 0;
+  return va.pre < vb.pre ? -1 : 1;
 }
 
 /** Read cached check result. Returns null if stale or missing. */
