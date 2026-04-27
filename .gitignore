@@ -8,3 +8,6 @@ coverage/
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Orchestry state
+.orchestry
