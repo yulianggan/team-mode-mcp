@@ -264,14 +264,14 @@ describe('TeamService', () => {
   });
 
   describe('disband', () => {
-    it('sets status to disbanded', async () => {
+    it('hard-deletes the team record', async () => {
       const team = makeTeam();
       (teamStore.get as ReturnType<typeof vi.fn>).mockResolvedValue(structuredClone(team));
 
       await service.disband('team_t1');
 
-      const savedTeam = (teamStore.save as ReturnType<typeof vi.fn>).mock.calls[0][0] as Team;
-      expect(savedTeam.status).toBe('disbanded');
+      expect(teamStore.delete).toHaveBeenCalledWith('team_t1');
+      expect(teamStore.save).not.toHaveBeenCalled();
     });
 
     it('emits team:disbanded event', async () => {

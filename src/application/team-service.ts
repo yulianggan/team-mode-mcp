@@ -163,10 +163,8 @@ export class TeamService {
   }
 
   async disband(teamId: string): Promise<void> {
-    const team = await this.get(teamId);
-    team.status = 'disbanded';
-    team.updated_at = new Date().toISOString();
-    await this.teamStore.save(team);
+    await this.get(teamId);
+    await this.teamStore.delete(teamId);
     this.eventBus.emit({ type: 'team:disbanded', teamId });
   }
 
